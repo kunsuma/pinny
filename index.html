@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ปิ่นนี่ขยี้ใจ App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind Configuration for Dark Mode -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom CSS for hiding scrollbar -->
+    <style>
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Smooth transition for modal */
+        #comment-modal-content, #donate-modal-content {
+            transition: transform 0.3s ease-out;
+            transform: translateY(100%);
+        }
+        #comment-modal.modal-open #comment-modal-content,
+        #donate-modal.modal-open #donate-modal-content {
+            transform: translateY(0);
+        }
+        /* Chat Slide Animation */
+        #chat-room-view {
+            transition: transform 0.3s ease-out;
+            transform: translateX(100%);
+        }
+        #chat-room-view.chat-open {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- App Wrapper (Handles Dark Mode) -->
+    <div id="app-wrapper" class="dark w-full h-screen overflow-hidden flex justify-center bg-gray-100 dark:bg-gray-900 transition-colors duration-300">
+        
+        <!-- Mobile Container Simulator -->
+        <div class="w-full max-w-md h-full bg-white dark:bg-black relative flex flex-col shadow-2xl overflow-hidden">
+            
+            <!-- Top Header (Floating) -->
+            <div class="absolute top-0 w-full z-50 flex justify-between items-center p-4 bg-gradient-to-b from-black/60 to-transparent pointer-events-none">
+                <h1 class="text-xl font-bold text-white tracking-wide drop-shadow-md">
+                    🔥 ปิ่นนี่ขยี้ใจ
+                </h1>
+                <button onclick="toggleTheme()" class="pointer-events-auto p-2 rounded-full bg-black/30 backdrop-blur-sm text-white hover:bg-black/50 transition">
+                    <i id="theme-icon" data-lucide="sun" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- MAIN CONTENT AREA -->
+            <div class="flex-1 w-full relative overflow-hidden">
+                
+                <!-- ---- HOME FEED TAB ---- -->
+                <div id="home-tab" class="h-full w-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide">
+                    <div id="posts-container" class="h-full w-full">
+                        <!-- Posts will be injected here by JS -->
+                    </div>
+                </div>
+
+                <!-- ---- CHAT TAB ---- -->
+                <div id="chat-tab" class="hidden h-full w-full bg-white dark:bg-gray-900 pt-16 pb-16 relative overflow-hidden">
+                    
+                    <!-- 1. Chat List View -->
+                    <div id="chat-list-view" class="w-full h-full flex flex-col absolute inset-0 pt-16 pb-16">
+                        <div class="px-4 py-3 border-b dark:border-gray-800 flex justify-between items-center bg-white dark:bg-gray-900 z-10">
+                            <h2 class="text-lg font-bold text-gray-800 dark:text-white">ข้อความ</h2>
+                            <button class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition text-gray-800 dark:text-white">
+                                <i data-lucide="edit" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                        <div id="chat-list-container" class="flex-1 overflow-y-auto scrollbar-hide">
+                            <!-- Chat list items will be injected here by JS -->
+                        </div>
+                    </div>
+
+                    <!-- 2. Chat Room View -->
+                    <div id="chat-room-view" class="w-full h-full flex flex-col absolute inset-0 pt-16 pb-16 bg-white dark:bg-gray-900 z-20 shadow-[-10px_0_20px_rgba(0,0,0,0.1)] dark:shadow-[-10px_0_20px_rgba(0,0,0,0.5)] hidden">
+                        <!-- Header -->
+                        <div class="px-4 py-2 border-b dark:border-gray-800 flex items-center gap-3 bg-white dark:bg-gray-900 z-10">
+                            <button onclick="closeChatRoom()" class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition text-gray-800 dark:text-white">
+                                <i data-lucide="arrow-left" class="w-6 h-6"></i>
+                            </button>
+                            <div class="w-10 h-10 rounded-full bg-gray-200 overflow-hidden">
+                                <img id="active-chat-avatar" src="" class="w-full h-full object-cover" />
+                            </div>
+                            <div class="flex-1">
+                                <h2 id="active-chat-name" class="text-base font-bold text-gray-800 dark:text-white leading-tight">ชื่อเพื่อน</h2>
+                                <p class="text-[10px] text-green-500 font-semibold">ออนไลน์</p>
+                            </div>
+                            <button class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition text-pink-500">
+                                <i data-lucide="phone" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Chat Messages -->
+                        <div id="chat-messages-container" class="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-hide bg-gray-50 dark:bg-gray-950">
+                            <!-- Chats will be injected here by JS -->
+                        </div>
+
+                        <!-- Chat Input Area -->
+                        <div class="p-3 bg-white dark:bg-gray-900 border-t dark:border-gray-800 flex gap-2 items-center">
+                            <!-- Fire Button for Chat -->
+                            <button onclick="sendFireInChat()" type="button" class="p-2.5 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-500 hover:bg-orange-200 transition active:scale-90" title="เติมไฟในแชท!">
+                                <i data-lucide="flame" class="w-5 h-5 fill-current"></i>
+                            </button>
+
+                            <form id="chat-form" class="flex-1 flex gap-2" onsubmit="sendMessage(event)">
+                                <input type="text" id="chat-input" placeholder="พิมพ์ข้อความ..." class="flex-1 rounded-full px-4 py-2 bg-gray-100 dark:bg-gray-800 border-none text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500" autocomplete="off" />
+                                <button type="submit" class="p-2.5 rounded-full bg-pink-500 text-white hover:bg-pink-600 transition active:scale-90">
+                                    <i data-lucide="send" class="w-5 h-5"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ---- PROFILE TAB ---- -->
+                <div id="profile-tab" class="hidden h-full w-full flex flex-col items-center bg-white dark:bg-gray-900 pt-16 text-gray-800 dark:text-gray-200 overflow-hidden">
+                    
+                    <!-- Profile Info -->
+                    <div class="flex flex-col items-center flex-shrink-0 pt-4">
+                        <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-pink-500 to-orange-400 p-1 mb-4">
+                            <div class="w-full h-full rounded-full bg-gray-200 dark:bg-gray-800 flex items-center justify-center overflow-hidden">
+                                <i data-lucide="user" class="w-10 h-10 text-gray-400"></i>
+                            </div>
+                        </div>
+                        <h2 class="text-xl font-bold">@my_profile</h2>
+                        <p class="text-gray-500 mt-1 text-sm">พื้นที่ส่วนตัวของคุณ</p>
+                        
+                        <div class="flex gap-8 mt-6 text-center">
+                            <div>
+                                <div class="font-bold text-lg">120</div>
+                                <div class="text-xs text-gray-500">กำลังติดตาม</div>
+                            </div>
+                            <div>
+                                <div class="font-bold text-lg">1.5k</div>
+                                <div class="text-xs text-gray-500">ผู้ติดตาม</div>
+                            </div>
+                            <div>
+                                <div class="font-bold text-lg" id="profile-total-likes">5.2k</div>
+                                <div class="text-xs text-gray-500">ถูกใจ</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Profile Sub-tabs -->
+                    <div class="w-full flex border-b dark:border-gray-800 mt-6 flex-shrink-0">
+                        <button onclick="switchProfileTab('liked')" id="tab-liked" class="flex-1 py-3 text-sm font-bold border-b-2 border-pink-500 text-pink-500 transition-colors">
+                            <div class="flex items-center justify-center gap-2"><i data-lucide="heart" class="w-4 h-4"></i> รูปที่ถูกใจแล้ว</div>
+                        </button>
+                        <button onclick="switchProfileTab('my_posts')" id="tab-my_posts" class="flex-1 py-3 text-sm font-bold border-b-2 border-transparent text-gray-500 dark:text-gray-400 transition-colors">
+                            <div class="flex items-center justify-center gap-2"><i data-lucide="grid" class="w-4 h-4"></i> รูปของเรา</div>
+                        </button>
+                    </div>
+
+                    <!-- Photo Grid -->
+                    <div id="profile-grid" class="w-full flex-1 overflow-y-auto grid grid-cols-3 gap-0.5 scrollbar-hide bg-gray-100 dark:bg-gray-900 pb-20 content-start">
+                        <!-- Grid items injected by JS -->
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- BOTTOM NAVIGATION BAR -->
+            <div class="h-16 bg-white dark:bg-black border-t dark:border-gray-800 flex justify-around items-center px-4 absolute bottom-0 w-full z-50">
+                <button id="nav-home" onclick="switchTab('home')" class="nav-btn flex flex-col items-center p-2 transition-colors text-pink-500">
+                    <i data-lucide="home" class="w-6 h-6 nav-icon-fill"></i>
+                    <span class="text-[10px] mt-1 font-medium">หน้าแรก</span>
+                </button>
+                
+                <!-- Add Post Button (Center Fake Button) -->
+                <button class="w-12 h-8 bg-gradient-to-r from-pink-500 to-orange-500 rounded-xl flex items-center justify-center text-white font-bold active:scale-95 transition-transform">
+                    +
+                </button>
+
+                <button id="nav-chat" onclick="switchTab('chat')" class="nav-btn flex flex-col items-center p-2 transition-colors relative text-gray-400 dark:text-gray-500">
+                    <i data-lucide="message-square" class="w-6 h-6 nav-icon-fill"></i>
+                    <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border border-white dark:border-black"></span>
+                    <span class="text-[10px] mt-1 font-medium">แชท</span>
+                </button>
+                
+                <button id="nav-profile" onclick="switchTab('profile')" class="nav-btn flex flex-col items-center p-2 transition-colors text-gray-400 dark:text-gray-500">
+                    <i data-lucide="user" class="w-6 h-6 nav-icon-fill"></i>
+                    <span class="text-[10px] mt-1 font-medium">โปรไฟล์</span>
+                </button>
+            </div>
+
+            <!-- COMMENT MODAL (Popup) -->
+            <div id="comment-modal" class="hidden absolute inset-0 z-[100] flex flex-col justify-end">
+                <!-- Overlay Blur -->
+                <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeCommentModal()"></div>
+                
+                <!-- Modal Content (Bottom Sheet) -->
+                <div id="comment-modal-content" class="relative bg-white dark:bg-gray-900 w-full h-[70%] rounded-t-3xl flex flex-col shadow-2xl z-10">
+                    
+                    <!-- Handle bar for visual cue -->
+                    <div class="w-full flex justify-center pt-3 pb-1" onclick="closeCommentModal()">
+                        <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full"></div>
+                    </div>
+
+                    <!-- Header -->
+                    <div class="px-4 py-3 border-b dark:border-gray-800 flex justify-between items-center">
+                        <h3 class="font-bold text-gray-800 dark:text-white">ความคิดเห็น (<span id="comment-count">0</span>)</h3>
+                        <button onclick="closeCommentModal()" class="text-gray-500 hover:text-gray-800 dark:hover:text-white transition">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Comment List -->
+                    <div id="modal-comments-list" class="flex-1 overflow-y-auto p-4 space-y-5 scrollbar-hide">
+                        <!-- Comments will be injected here -->
+                    </div>
+
+                    <!-- Input Form -->
+                    <form onsubmit="submitComment(event)" class="p-4 border-t dark:border-gray-800 bg-white dark:bg-gray-900 flex gap-2">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-pink-500 to-orange-400 p-0.5 flex-shrink-0">
+                            <div class="w-full h-full rounded-full bg-gray-200 dark:bg-gray-800 flex items-center justify-center overflow-hidden">
+                                <i data-lucide="user" class="w-6 h-6 text-gray-400"></i>
+                            </div>
+                        </div>
+                        <input type="text" id="new-comment-input" placeholder="เพิ่มความคิดเห็นในฐานะ @my_profile..." class="flex-1 rounded-full px-4 py-2 bg-gray-100 dark:bg-gray-800 border-none focus:ring-2 focus:ring-pink-500 text-gray-800 dark:text-white text-sm" autocomplete="off" />
+                        <button type="submit" class="w-10 h-10 rounded-full bg-pink-500 text-white flex items-center justify-center hover:bg-pink-600 transition active:scale-90 flex-shrink-0">
+                            <i data-lucide="send" class="w-5 h-5"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- DONATE MODAL (Popup) -->
+            <div id="donate-modal" class="hidden absolute inset-0 z-[100] flex flex-col justify-end">
+                <!-- Overlay Blur -->
+                <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeDonateModal()"></div>
+                
+                <!-- Modal Content (Bottom Sheet) -->
+                <div id="donate-modal-content" class="relative bg-white dark:bg-gray-900 w-full rounded-t-3xl flex flex-col shadow-2xl z-10 pb-6">
+                    
+                    <!-- Handle bar for visual cue -->
+                    <div class="w-full flex justify-center pt-3 pb-1" onclick="closeDonateModal()">
+                        <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full"></div>
+                    </div>
+
+                    <!-- Header -->
+                    <div class="px-4 py-3 border-b dark:border-gray-800 flex justify-between items-center">
+                        <h3 class="font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                            <i data-lucide="gift" class="w-5 h-5 text-pink-500"></i> โดเนทสนับสนุน
+                        </h3>
+                        <button onclick="closeDonateModal()" class="text-gray-500 hover:text-gray-800 dark:hover:text-white transition">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Content -->
+                    <div class="p-5 flex flex-col items-center gap-4">
+                        <p class="text-sm text-gray-500 dark:text-gray-400">เลือกจำนวนเงินที่ต้องการโดเนท</p>
+                        
+                        <!-- Amount Selection -->
+                        <div class="grid grid-cols-3 gap-3 w-full">
+                            <button onclick="selectDonateAmount(20)" class="donate-btn py-2 border-2 border-pink-500 rounded-xl text-pink-500 font-bold hover:bg-pink-50 dark:hover:bg-pink-900/20 transition" data-amount="20">฿20</button>
+                            <button onclick="selectDonateAmount(50)" class="donate-btn py-2 border-2 border-pink-500 rounded-xl text-pink-500 font-bold hover:bg-pink-50 dark:hover:bg-pink-900/20 transition" data-amount="50">฿50</button>
+                            <button onclick="selectDonateAmount(100)" class="donate-btn py-2 border-2 border-pink-500 rounded-xl text-pink-500 font-bold hover:bg-pink-50 dark:hover:bg-pink-900/20 transition" data-amount="100">฿100</button>
+                        </div>
+
+                        <!-- QR Code Area -->
+                        <div class="w-48 h-48 bg-white rounded-xl flex flex-col items-center justify-center border-2 border-dashed border-gray-300 dark:border-gray-600 mt-2 relative p-2 shadow-sm">
+                            <!-- ใช้ API สร้าง QR Code จำลอง -->
+                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=PromptPayMockupData" alt="QR Code" class="w-full h-full object-contain" />
+                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20">
+                                <i data-lucide="scan" class="w-24 h-24 text-black"></i>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-400 text-center">สแกน QR Code ด้วยแอปธนาคาร<br>ระบบจะบันทึกยอดโดเนทอัตโนมัติเมื่อโอนสำเร็จ</p>
+                        
+                        <!-- Confirm Button -->
+                        <button onclick="confirmDonation()" class="w-full py-3 mt-2 bg-gradient-to-r from-pink-500 to-orange-500 text-white font-bold rounded-full hover:shadow-lg active:scale-95 transition flex justify-center items-center gap-2">
+                            <i data-lucide="check-circle" class="w-5 h-5"></i> ยืนยันการโดเนท
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ข้อมูลสถานะแอป
+        let theme = 'dark';
+        let activeTab = 'home';
+        let currentCommentPostId = null;
+        let currentDonatePostId = null;
+        let currentDonateAmount = 50;
+        let currentProfileTab = 'liked'; // Tab เริ่มต้นในหน้า Profile
+        
+        let posts = [
+            {
+                id: 1,
+                author: '@pinny_cute',
+                description: 'วันนี้อากาศดีจังเลยยย ☀️ ไปเที่ยวกันไหม?',
+                imageUrl: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=800&q=80',
+                likes: 1250,
+                fires: 340,
+                donations: 50,
+                isLiked: false,
+                isFired: false,
+                comments: [
+                    { id: 101, author: '@nong_ploy', text: 'สวยมากกกกกก 😍' },
+                    { id: 102, author: '@boy_za', text: 'ไปเที่ยวไหนครับเนี่ยยย' }
+                ]
+            },
+            {
+                id: 2,
+                author: '@nong_ploy',
+                description: 'คาเฟ่เปิดใหม่ มุมถ่ายรูปเพียบ ☕️🍰 #cafehopping',
+                imageUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80',
+                likes: 890,
+                fires: 120,
+                donations: 10,
+                isLiked: false,
+                isFired: false,
+                comments: [
+                    { id: 201, author: '@jane_doe', text: 'ร้านอยู่ที่ไหนคะ อยากไปบ้าง' }
+                ]
+            },
+            {
+                id: 3,
+                author: '@jane_doe',
+                description: 'ชุดนี้ปังไหมคะทุกคน? ขยี้ใจสุดๆ 💖',
+                imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
+                likes: 3400,
+                fires: 890,
+                donations: 150,
+                isLiked: false,
+                isFired: false,
+                comments: [
+                    { id: 301, author: '@pinny_cute', text: 'ปังสุดดดดด เอาไปสิบกะโหลก 🔥' },
+                    { id: 302, author: '@nong_ploy', text: 'ขยี้ใจจริงงง ยอมแล้วแม่' },
+                    { id: 303, author: '@fanclub_01', text: 'สวยมากครับ ติดตามตลอดนะครับ' }
+                ]
+            },
+            {
+                // จำลองโพสต์รูปของเรา
+                id: 4,
+                author: '@my_profile',
+                description: 'วันหยุดพักผ่อน สบายๆ 🌊 รับลมทะเล',
+                imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+                likes: 5200,
+                fires: 450,
+                donations: 0,
+                isLiked: false,
+                isFired: false,
+                comments: []
+            }
+        ];
+
+        let activeChatId = null;
+
+        let chatList = [
+            { id: 1, name: '@nong_ploy', avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=150&q=80', unread: 2 },
+            { id: 2, name: '@boy_za', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=150&q=80', unread: 0 },
+            { id: 3, name: '@jane_doe', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80', unread: 5 },
+            { id: 4, name: '@fanclub_01', avatar: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=150&q=80', unread: 0 }
+        ];
+
+        let messagesData = {
+            1: [
+                { id: 1, sender: '@nong_ploy', text: 'รูปปิ่นนี่ล่าสุดสวยมากแกร', isMe: false },
+                { id: 2, sender: 'Me', text: 'ใช่ๆ ฉันเพิ่งโดเนทไปเลย', isMe: true },
+                { id: 3, sender: '@nong_ploy', text: 'ต้องจัดไฟให้ซะหน่อยละ 🔥', isMe: false }
+            ],
+            2: [
+                { id: 1, sender: '@boy_za', text: 'หวัดดีครับ ติดตามอยู่นะครับ', isMe: false }
+            ],
+            3: [
+                { id: 1, sender: '@jane_doe', text: 'ชุดที่ใส่ซื้อร้านไหนหรอคะ?', isMe: false },
+                { id: 2, sender: '@jane_doe', text: 'สวยมากกก', isMe: false }
+            ],
+            4: [
+                { id: 1, sender: '@fanclub_01', text: 'ดีจ้าาา', isMe: false }
+            ]
+        };
+
+        // Format ตัวเลข
+        const formatNumber = (num) => {
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
+            return num;
+        };
+
+        // เปลี่ยน Theme
+        function toggleTheme() {
+            theme = theme === 'dark' ? 'light' : 'dark';
+            const wrapper = document.getElementById('app-wrapper');
+            const themeIcon = document.getElementById('theme-icon');
+            
+            if (theme === 'dark') {
+                wrapper.classList.add('dark');
+                themeIcon.setAttribute('data-lucide', 'sun');
+            } else {
+                wrapper.classList.remove('dark');
+                themeIcon.setAttribute('data-lucide', 'moon');
+            }
+            lucide.createIcons(); // Re-render icons
+        }
+
+        // สลับแท็บหน้าจอ
+        function switchTab(tab) {
+            activeTab = tab;
+            
+            // Hide all tabs
+            document.getElementById('home-tab').classList.add('hidden');
+            document.getElementById('chat-tab').classList.add('hidden');
+            document.getElementById('profile-tab').classList.add('hidden');
+            
+            // Show selected tab
+            document.getElementById(`${tab}-tab`).classList.remove('hidden');
+
+            // Reset Nav Colors
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-pink-500');
+                btn.classList.add('text-gray-400', 'dark:text-gray-500');
+                btn.querySelector('.nav-icon-fill').classList.remove('fill-current');
+            });
+            
+            // Set Active Nav Color
+            const activeNav = document.getElementById(`nav-${tab}`);
+            activeNav.classList.remove('text-gray-400', 'dark:text-gray-500');
+            activeNav.classList.add('text-pink-500');
+            activeNav.querySelector('.nav-icon-fill').classList.add('fill-current');
+
+            // Handle Specific Tab Renderings
+            if (tab === 'chat') {
+                if (activeChatId) {
+                    scrollToBottom();
+                } else {
+                    renderChatList();
+                }
+            } else if (tab === 'profile') {
+                renderProfileGrid();
+            }
+        }
+
+        // เลื่อนแชทลงล่าสุด
+        function scrollToBottom() {
+            setTimeout(() => {
+                const container = document.getElementById('chat-messages-container');
+                container.scrollTop = container.scrollHeight;
+            }, 50);
+        }
+
+        // Render Posts (Home Tab)
+        function renderPosts() {
+            const container = document.getElementById('home-tab');
+            // จำตำแหน่ง Scroll ไว้ จะได้ไม่เด้งขึ้นบนสุดเวลาอัปเดตไลค์หรือคอมเมนต์
+            const scrollTop = container.scrollTop; 
+            
+            const postsContainer = document.getElementById('posts-container');
+            postsContainer.innerHTML = posts.map(post => `
+                <div class="relative h-full w-full snap-start bg-gray-900">
+                    <img src="${post.imageUrl}" alt="Post" class="w-full h-full object-cover" />
+                    <div class="absolute bottom-0 w-full h-1/2 bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none"></div>
+
+                    <!-- Post Info -->
+                    <div class="absolute bottom-20 left-4 right-16 text-white z-10">
+                        <h3 class="font-bold text-lg mb-1">${post.author}</h3>
+                        <p class="text-sm line-clamp-2">${post.description}</p>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="absolute bottom-20 right-4 flex flex-col items-center gap-6 z-10">
+                        <!-- Profile Pic -->
+                        <div class="w-12 h-12 rounded-full border-2 border-white overflow-hidden mb-2 relative">
+                            <img src="${post.imageUrl}" class="w-full h-full object-cover" alt="profile"/>
+                            <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-red-500 rounded-full p-0.5">
+                                <span class="text-[10px] text-white font-bold px-1">+</span>
+                            </div>
+                        </div>
+
+                        <!-- Like -->
+                        <button onclick="handleLike(${post.id})" class="flex flex-col items-center group active:scale-90 transition-transform">
+                            <div class="p-2 rounded-full bg-black/20 backdrop-blur-sm ${post.isLiked ? 'text-red-500' : 'text-white'}">
+                                <i data-lucide="heart" class="w-7 h-7 ${post.isLiked ? 'fill-current' : ''}"></i>
+                            </div>
+                            <span class="text-white text-xs mt-1 font-semibold">${formatNumber(post.likes)}</span>
+                        </button>
+
+                        <!-- Fire -->
+                        <button onclick="handleFire(${post.id})" class="flex flex-col items-center group active:scale-90 transition-transform">
+                            <div class="p-2 rounded-full bg-black/20 backdrop-blur-sm ${post.isFired ? 'text-orange-500' : 'text-white'}">
+                                <i data-lucide="flame" class="w-7 h-7 ${post.isFired ? 'fill-current' : ''}"></i>
+                            </div>
+                            <span class="text-white text-xs mt-1 font-semibold">${formatNumber(post.fires)}</span>
+                        </button>
+
+                        <!-- Comment Button -->
+                        <button onclick="openCommentModal(${post.id})" class="flex flex-col items-center group active:scale-90 transition-transform">
+                            <div class="p-2 rounded-full bg-black/20 backdrop-blur-sm text-white">
+                                <i data-lucide="message-circle" class="w-7 h-7"></i>
+                            </div>
+                            <span class="text-white text-xs mt-1 font-semibold">${formatNumber(post.comments.length)}</span>
+                        </button>
+
+                        <!-- Donate -->
+                        <button onclick="openDonateModal(${post.id})" class="flex flex-col items-center group active:scale-90 transition-transform">
+                            <div class="p-2 rounded-full bg-pink-500/80 backdrop-blur-sm text-white animate-pulse">
+                                <i data-lucide="gift" class="w-7 h-7"></i>
+                            </div>
+                            <span class="text-pink-300 text-xs mt-1 font-semibold">โดเนท</span>
+                        </button>
+
+                        <!-- Share -->
+                        <button onclick="handleShare()" class="flex flex-col items-center group active:scale-90 transition-transform">
+                            <div class="p-2 rounded-full bg-black/20 backdrop-blur-sm text-white">
+                                <i data-lucide="share-2" class="w-7 h-7"></i>
+                            </div>
+                            <span class="text-white text-xs mt-1 font-semibold">แชร์</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            
+            // คืนค่า Scroll ให้เป็นที่เดิม
+            container.scrollTop = scrollTop;
+            lucide.createIcons(); // Initialize icons
+        }
+
+        // -------- ระบบแชทส่วนตัว --------
+
+        // Render Chat List
+        function renderChatList() {
+            const container = document.getElementById('chat-list-container');
+            container.innerHTML = chatList.map(chat => {
+                // หาข้อความล่าสุด
+                const msgs = messagesData[chat.id] || [];
+                const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1].text : 'ไม่มีข้อความ';
+                
+                return `
+                <div onclick="openChatRoom(${chat.id})" class="flex items-center gap-4 p-4 border-b dark:border-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer transition active:bg-gray-100">
+                    <div class="relative w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border dark:border-gray-700">
+                        <img src="${chat.avatar}" alt="avatar" class="w-full h-full object-cover" />
+                        <div class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full"></div>
+                    </div>
+                    <div class="flex-1 overflow-hidden">
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="font-bold text-gray-800 dark:text-white truncate">${chat.name}</h3>
+                            <span class="text-[10px] text-gray-400">12:30</span>
+                        </div>
+                        <p class="text-sm text-gray-500 dark:text-gray-400 truncate ${chat.unread > 0 ? 'font-bold text-gray-800 dark:text-gray-200' : ''}">${lastMsg}</p>
+                    </div>
+                    ${chat.unread > 0 ? `
+                        <div class="w-5 h-5 rounded-full bg-pink-500 flex items-center justify-center text-[10px] text-white font-bold shadow-md">
+                            ${chat.unread}
+                        </div>
+                    ` : ''}
+                </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // Open Chat Room
+        function openChatRoom(chatId) {
+            activeChatId = chatId;
+            const chatObj = chatList.find(c => c.id === chatId);
+            
+            // Clear unread
+            chatObj.unread = 0;
+            renderChatList(); // Update list silently
+
+            // Set Header
+            document.getElementById('active-chat-avatar').src = chatObj.avatar;
+            document.getElementById('active-chat-name').innerText = chatObj.name;
+
+            // Render Messages
+            renderChatMessages();
+
+            // Show UI
+            const roomView = document.getElementById('chat-room-view');
+            roomView.classList.remove('hidden');
+            setTimeout(() => {
+                roomView.classList.add('chat-open');
+            }, 10);
+            
+            scrollToBottom();
+        }
+
+        // Close Chat Room
+        function closeChatRoom() {
+            const roomView = document.getElementById('chat-room-view');
+            roomView.classList.remove('chat-open');
+            
+            setTimeout(() => {
+                roomView.classList.add('hidden');
+                activeChatId = null;
+                renderChatList(); // refresh list to show latest messages
+            }, 300);
+        }
+
+        // Render Chats Messages
+        function renderChatMessages() {
+            if (!activeChatId) return;
+            const msgs = messagesData[activeChatId] || [];
+            const container = document.getElementById('chat-messages-container');
+            
+            container.innerHTML = msgs.map(chat => `
+                <div class="flex flex-col ${chat.isMe ? 'items-end' : 'items-start'}">
+                    <span class="text-[10px] text-gray-400 mb-1 ml-1 ${chat.isMe ? 'mr-1' : ''}">${chat.isMe ? 'คุณ' : chat.sender}</span>
+                    <div class="px-4 py-2.5 max-w-[80%] text-sm shadow-sm ${
+                        chat.isMe 
+                        ? 'bg-gradient-to-r from-pink-500 to-purple-500 text-white rounded-2xl rounded-tr-sm' 
+                        : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border dark:border-gray-700 rounded-2xl rounded-tl-sm'
+                    }">
+                        ${chat.text}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // -------- ระบบคอมเมนต์ Modal --------
+        
+        function openCommentModal(postId) {
+            currentCommentPostId = postId;
+            const modal = document.getElementById('comment-modal');
+            modal.classList.remove('hidden');
+            
+            // Trigger animation
+            setTimeout(() => {
+                modal.classList.add('modal-open');
+            }, 10);
+
+            renderCommentsList();
+        }
+
+        function closeCommentModal() {
+            const modal = document.getElementById('comment-modal');
+            modal.classList.remove('modal-open');
+            
+            // Wait for animation to finish before hiding
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                currentCommentPostId = null;
+            }, 300);
+        }
+
+        function renderCommentsList() {
+            if (!currentCommentPostId) return;
+            const post = posts.find(p => p.id === currentCommentPostId);
+            
+            // Update Comment Count in Header
+            document.getElementById('comment-count').innerText = post.comments.length;
+            
+            const container = document.getElementById('modal-comments-list');
+            
+            if (post.comments.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-gray-400 dark:text-gray-500">
+                        <i data-lucide="message-square-dashed" class="w-12 h-12 mb-2"></i>
+                        <p>ยังไม่มีความคิดเห็น</p>
+                        <p class="text-sm">เป็นคนแรกที่แสดงความคิดเห็นสิ!</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = post.comments.map(c => `
+                    <div class="flex gap-3">
+                        <div class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex-shrink-0 overflow-hidden flex items-center justify-center">
+                            <span class="text-xs font-bold text-gray-500 dark:text-gray-400">${c.author.substring(1, 2).toUpperCase()}</span>
+                        </div>
+                        <div class="flex-1">
+                            <span class="text-xs font-bold text-gray-700 dark:text-gray-300">${c.author}</span>
+                            <p class="text-sm text-gray-900 dark:text-white mt-0.5 leading-relaxed">${c.text}</p>
+                        </div>
+                        <button class="flex flex-col items-center text-gray-400 hover:text-red-500 transition px-2">
+                            <i data-lucide="heart" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+            
+            // Scroll to bottom of comments
+            setTimeout(() => {
+                container.scrollTop = container.scrollHeight;
+            }, 50);
+        }
+
+        function submitComment(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-comment-input');
+            const text = input.value.trim();
+            
+            if (!text || !currentCommentPostId) return;
+
+            const postIndex = posts.findIndex(p => p.id === currentCommentPostId);
+            if (postIndex !== -1) {
+                // เพิ่มคอมเมนต์ลงใน Array
+                posts[postIndex].comments.push({
+                    id: Date.now(),
+                    author: '@my_profile', // จำลองว่าเป็น User ที่ล็อกอินอยู่
+                    text: text
+                });
+                
+                input.value = ''; // เคลียร์ช่องแชท
+                
+                renderCommentsList(); // อัปเดตรายการคอมเมนต์ใน Modal
+                renderPosts(); // อัปเดตตัวเลขคอมเมนต์ในหน้า Home Feed
+            }
+        }
+
+        // -------- Actions อื่นๆ --------
+
+        function handleLike(id) {
+            posts = posts.map(p => {
+                if (p.id === id) {
+                    return { ...p, isLiked: !p.isLiked, likes: p.isLiked ? p.likes - 1 : p.likes + 1 };
+                }
+                return p;
+            });
+            renderPosts();
+            renderProfileGrid(); // อัปเดตหน้าโปรไฟล์อัตโนมัติเมื่อกดใจ
+        }
+
+        function handleFire(id) {
+            posts = posts.map(p => {
+                if (p.id === id) {
+                    return { ...p, isFired: !p.isFired, fires: p.isFired ? p.fires - 1 : p.fires + 1 };
+                }
+                return p;
+            });
+            renderPosts();
+        }
+
+        // -------- ระบบโปรไฟล์ (Profile Grid) --------
+
+        function switchProfileTab(tab) {
+            currentProfileTab = tab;
+            
+            // Update UI tabs
+            document.getElementById('tab-liked').className = `flex-1 py-3 text-sm font-bold border-b-2 transition-colors ${tab === 'liked' ? 'border-pink-500 text-pink-500' : 'border-transparent text-gray-500 dark:text-gray-400'}`;
+            document.getElementById('tab-my_posts').className = `flex-1 py-3 text-sm font-bold border-b-2 transition-colors ${tab === 'my_posts' ? 'border-pink-500 text-pink-500' : 'border-transparent text-gray-500 dark:text-gray-400'}`;
+            
+            renderProfileGrid();
+        }
+
+        function renderProfileGrid() {
+            const grid = document.getElementById('profile-grid');
+            let displayPosts = [];
+
+            // เช็คว่าผู้ใช้อยู่หน้าไหน เพื่อดึงรูปมาโชว์
+            if (currentProfileTab === 'liked') {
+                displayPosts = posts.filter(p => p.isLiked);
+            } else {
+                displayPosts = posts.filter(p => p.author === '@my_profile');
+            }
+
+            // ถ้าไม่มีรูป
+            if (displayPosts.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-3 flex flex-col items-center justify-center py-20 text-gray-400 dark:text-gray-500">
+                        <i data-lucide="${currentProfileTab === 'liked' ? 'heart-crack' : 'image'}" class="w-12 h-12 mb-3 opacity-50"></i>
+                        <p class="text-sm">${currentProfileTab === 'liked' ? 'ยังไม่ได้กดหัวใจให้รูปไหนเลย' : 'ยังไม่มีรูปภาพของคุณ'}</p>
+                    </div>
+                `;
+            } else {
+                // แสดงรูปเป็น Grid
+                grid.innerHTML = displayPosts.map(p => `
+                    <div class="aspect-square bg-gray-200 dark:bg-gray-800 relative cursor-pointer group overflow-hidden" onclick="switchTab('home')">
+                        <img src="${p.imageUrl}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                            <div class="flex items-center gap-1 font-bold text-sm">
+                                <i data-lucide="heart" class="w-4 h-4 fill-current text-white"></i> ${formatNumber(p.likes)}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        // -------- ระบบโดเนท Modal --------
+
+        function openDonateModal(postId) {
+            currentDonatePostId = postId;
+            const modal = document.getElementById('donate-modal');
+            modal.classList.remove('hidden');
+            
+            // Trigger animation
+            setTimeout(() => {
+                modal.classList.add('modal-open');
+            }, 10);
+
+            // Default selection
+            selectDonateAmount(50);
+        }
+
+        function closeDonateModal() {
+            const modal = document.getElementById('donate-modal');
+            modal.classList.remove('modal-open');
+            
+            // Wait for animation to finish before hiding
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                currentDonatePostId = null;
+            }, 300);
+        }
+
+        function selectDonateAmount(amount) {
+            currentDonateAmount = amount;
+            
+            // Update UI buttons
+            document.querySelectorAll('.donate-btn').forEach(btn => {
+                const btnAmount = parseInt(btn.getAttribute('data-amount'));
+                if (btnAmount === amount) {
+                    btn.classList.add('bg-pink-500', 'text-white');
+                    btn.classList.remove('text-pink-500', 'bg-transparent');
+                } else {
+                    btn.classList.remove('bg-pink-500', 'text-white');
+                    btn.classList.add('text-pink-500', 'bg-transparent');
+                }
+            });
+        }
+
+        function confirmDonation() {
+            if (!currentDonatePostId) return;
+
+            // Update donation data
+            posts = posts.map(p => {
+                if (p.id === currentDonatePostId) {
+                    return { ...p, donations: p.donations + currentDonateAmount };
+                }
+                return p;
+            });
+            
+            renderPosts();
+            closeDonateModal();
+
+            // Show success message
+            setTimeout(() => {
+                alert(`🎉 โอนเงินสำเร็จ! ขอบคุณที่โดเนทสนับสนุนจำนวน ${currentDonateAmount} บาท`);
+            }, 350);
+        }
+
+        function handleShare() {
+            if (navigator.share) {
+                navigator.share({
+                    title: 'ปิ่นนี่ขยี้ใจ',
+                    text: 'ดูรูปสวยๆ นี้สิ!',
+                    url: window.location.href,
+                }).catch(console.error);
+            } else {
+                alert('คัดลอกลิงก์เรียบร้อยแล้ว เอาไปแชร์ให้เพื่อนได้เลย!');
+            }
+        }
+
+        function sendMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text || !activeChatId) return;
+
+            if (!messagesData[activeChatId]) {
+                messagesData[activeChatId] = [];
+            }
+
+            messagesData[activeChatId].push({
+                id: Date.now(),
+                sender: 'Me',
+                text: text,
+                isMe: true
+            });
+            
+            input.value = '';
+            renderChatMessages();
+            scrollToBottom();
+        }
+
+        function sendFireInChat() {
+            if (!activeChatId) return;
+
+            if (!messagesData[activeChatId]) {
+                messagesData[activeChatId] = [];
+            }
+
+            messagesData[activeChatId].push({
+                id: Date.now(),
+                sender: 'Me',
+                text: '🔥🔥🔥 เติมไฟให้รัวๆ ขยี้ใจสุดๆ!',
+                isMe: true
+            });
+            renderChatMessages();
+            scrollToBottom();
+        }
+
+        // Initializer
+        window.onload = () => {
+            renderPosts();
+            renderChatList(); // เปลี่ยนจาก renderChats เป็น renderChatList
+            renderProfileGrid(); 
+            lucide.createIcons();
+            
+            // Set initial nav color correctly
+            const homeNav = document.getElementById('nav-home');
+            homeNav.querySelector('.nav-icon-fill').classList.add('fill-current');
+        };
+
+    </script>
+</body>
+</html>
